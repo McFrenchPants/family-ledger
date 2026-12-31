@@ -309,3 +309,10 @@ sequential except where noted.
     Child's direct write to `categories` is still refused. A new category counts
     toward Everyday until a Parent marks it as tracked (`PROJECT_REQUIREMENTS.md`
     §6.5/§8). Front-end only, expected.
+
+19. **Scheduled database health check** — status: `in-progress` — analysis: none (small; owner-requested 2026-12-30)
+    A separate Cloudflare Worker (`workers/db-health-check/`, ADR-011) calls the
+    read-only `db_health_check()` every six hours so Supabase Free is less
+    likely to pause the project. Database function live 2026-12-30. Remaining:
+    first `wrangler deploy` of the Worker (runbook section 11), then confirm a
+    scheduled run in the Cloudflare and Supabase logs.
