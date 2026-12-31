@@ -162,7 +162,7 @@ The application should not assume that provider pricing or quotas are permanent.
 
 Supabase Free projects may be paused after prolonged inactivity according to the provider's current policy.
 
-For this application that is an acceptable initial tradeoff, but it must be documented. If reliability later becomes more important than zero cost, upgrading Supabase should not require an application rewrite.
+For this application that is an acceptable initial tradeoff, but it must be documented. A scheduled read-only health check makes a pause less likely (ADR-011) but cannot rule it out. If reliability later becomes more important than zero cost, upgrading Supabase should not require an application rewrite.
 
 ---
 
@@ -1126,6 +1126,12 @@ Do not introduce caching layers, queues, brokers, Redis, event buses, microservi
 **Amendment 2026-10-01 (account management):** "Parent-assisted" is implemented as a **Parent-generated one-time set-password link** (no email sent). A Parent creates the link on the person's page under Family (formerly Manage Members); the person opens `/set-password#token_hash=...`, taps a button, and chooses their own password, so no Parent ever sees or chooses it. The token travels in the URL fragment and is consumed only on submit (chat-app link previews cannot burn it); links last 24 hours (Supabase Free maximum) and a new link cancels older ones. The same mechanism onboards new members (no initial password is generated or shown). Signed-in people can change their own password at `/account` (current password required; other devices are signed out). Archiving a member bans their login; restoring lifts the ban. Role, email and status changes go only through Parent-only audited functions. Design: `docs/proposals/account-management/DESIGN_SPEC.md`.
 
 **Reason:** Magic link/OTP and self-service reset both depend on reliable outbound email, which requires a transactional email provider that Free-Tier Strategy cost guardrail #4 says to avoid unless authentication needs force it. Email/password avoids that dependency entirely; the household's own browsers retaining saved credentials makes the "children might forget a password" concern largely moot in practice.
+
+### ADR-011 — Scheduled database health check in a separate Cloudflare Worker
+
+**Decision:** A dedicated Worker, `family-ledger-db-health-check` (`workers/db-health-check/`), runs on a six-hourly Cron Trigger and calls `public.db_health_check()` through the Supabase REST API with the anon key. The function is `STABLE`, `SECURITY INVOKER`, reads no table and is granted to `anon`, not to signed-in users. The Worker has no `fetch` handler and no public URL.
+
+**Reason:** Supabase Free pauses projects with low database activity over seven days; its guidance is that a few database requests a day are typically enough. The scheduler must sit outside Supabase to notice when Supabase itself is unreachable, so `pg_cron` does not fit. The app Worker serves static assets only and stays that way: a separate Worker cannot break the app's deploy or routing. This is not a second reminder scheduler (S13).
 
 ---
 

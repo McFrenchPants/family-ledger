@@ -15,7 +15,7 @@ export default defineConfig({
     // These are pure-logic modules; no DOM is needed. UI tests, when they
     // arrive, should add their own environment via a per-file docblock.
     environment: "node",
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    include: ["{src,workers}/**/*.{test,spec}.{ts,tsx}"],
     // Explicit imports from "vitest" rather than ambient globals, so the test
     // files typecheck under the app tsconfig with no extra `types` entry.
     globals: false,
