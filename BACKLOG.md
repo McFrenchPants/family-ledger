@@ -313,6 +313,6 @@ sequential except where noted.
 19. **Scheduled database health check** — status: `in-progress` — analysis: none (small; owner-requested 2026-12-30)
     A separate Cloudflare Worker (`workers/db-health-check/`, ADR-011) calls the
     read-only `db_health_check()` every six hours so Supabase Free is less
-    likely to pause the project. Database function live 2026-12-30. Remaining:
-    first `wrangler deploy` of the Worker (runbook section 11), then confirm a
-    scheduled run in the Cloudflare and Supabase logs.
+    likely to pause the project. Database function and Worker live 2026-12-30.
+    Remaining: confirm the first
+    scheduled run (06:17 UTC 2026-12-31) in the Cloudflare and Supabase logs.

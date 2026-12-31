@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "operation": "deploy_release",
+  "work_item_id": null,
+  "task_id": null,
+  "target_branch": "main",
+  "commit_sha": "aeaeacac27202651e00ff6a2d1fbb576e92139d4",
+  "approved_at": "2026-12-31T01:47:00Z",
+  "approved_by": "owner",
+  "instruction": "owner in chat: 'Publish it' (family-ledger-db-health-check Worker)",
+  "single_use": true,
+  "consumed": true,
+  "consumed_at": "2026-12-31T01:47:51Z",
+  "consumed_by": "orchestrator",
+  "notes": "First deploy of the separate family-ledger-db-health-check Worker (backlog 19), version 874cd256-fd2c-4b3c-877d-57ff2f364195, cron 17 */6 * * *. Migration 20261230120000 applied beforehand. No production-branch promotion: the app is unchanged."
+}
