@@ -11,6 +11,7 @@ background assumed. (The agent-facing procedures are in
 | --- | --- | --- | --- |
 | **GitHub** (`McFrenchPants/family-ledger`) | Stores all the code. The `production` branch is the "what's live" branch. | github.com | Free |
 | **Cloudflare** (Worker `family-ledger`) | Hosts the app's screens. Rebuilds and republishes whenever `production` changes. | dash.cloudflare.com → Workers & Pages → family-ledger | Free |
+| **Cloudflare** (Worker `family-ledger-db-health-check`) | A tiny scheduled job, separate from the app, that asks the database for the time every six hours so Supabase sees regular activity (section 11). | dash.cloudflare.com → Workers & Pages → family-ledger-db-health-check | Free |
 | **Supabase** (project `fsszkclgeekdyyspgrhg`) | Holds the data and logins, and runs the two small server functions (add a family member, test a push). | supabase.com/dashboard | Free |
 
 Live address: **https://family-ledger.mcfrench.workers.dev**
@@ -28,8 +29,11 @@ Live address: **https://family-ledger.mcfrench.workers.dev**
    it promotes the screens). If a change adds a migration (a file in
    `supabase/migrations/`), it is applied to the live database with:
    ```bash
-   npx supabase db push --linked
+   npx supabase db push --remote --dry-run   # look first
+   npx supabase db push --remote --yes
    ```
+   (Supabase CLI v3 renamed `--linked` to `--remote`, and refuses to run
+   unattended without `--yes`.)
    Do this *before or together with* publishing the screens that need it.
 5. **Server-function changes are separate too** (files in `supabase/functions/`); the agent deploys them as well:
    ```bash
@@ -131,7 +135,7 @@ screens will call things that do not exist yet):
 
 1. Apply the new database migration (`20260908090000_...`) — the agent now does this itself in every release (historical note for this one-time release):
    ```bash
-   npx supabase db push --linked
+   npx supabase db push --remote --yes
    ```
 2. Tell the functions the app's address (an https address, no trailing slash):
    ```bash
@@ -158,7 +162,9 @@ Things that could change that:
 
 - **Supabase Free pauses a project after about a week with no activity.** If
   the app suddenly can't sign in, check the Supabase dashboard for a "paused"
-  banner and click Restore. Normal family use keeps it awake.
+  banner and click Restore. Normal family use keeps it awake, and the scheduled
+  health check (section 11) covers quiet weeks. That makes a pause much less
+  likely; Supabase does not promise it. Only a paid plan rules it out.
 - Free limits (database size, monthly active users, function calls) are far
   above household use. Supabase emails before you hit one.
 - A custom domain name is optional (about $10–15/year); not needed.
@@ -175,6 +181,7 @@ Things that could change that:
 | No payment reminders arrive on a phone | Reminders not turned on for that device | On that phone: **Settings → This device → Payment reminders**. A Parent can then check delivery with **Settings → Advanced → Send test push** |
 | Phone stuck on an old version | Installed app caches itself | Close fully and reopen; if stuck, remove and reinstall |
 | A bad release is live | — | Cloudflare → Deployments → pick a previous good one → **Rollback**. Then tell the agent so the code is fixed |
+| Supabase e-mails that the project will be paused | The health check has stopped, or Supabase wants more activity | Section 11, "Checking it works"; opening the Supabase dashboard also counts as activity |
 
 ## 10. Known gaps (as of 2026-10-01)
 
@@ -183,3 +190,66 @@ Things that could change that:
   (`/settings/account`).
 - iPhone push validation still needs doing against the live site (install the
   app and turn on reminders from **Settings → This device**).
+
+## 11. Scheduled database health check
+
+**What it does.** Every six hours (00:17, 06:17, 12:17 and 18:17 UTC) a small
+Cloudflare Worker calls one database function, `db_health_check`, which returns
+the database's clock. It reads no tables, changes nothing, and uses only the
+public anon key. Each try waits up to 10 seconds; brief failures are retried
+twice (after 2 and then 10 seconds). It has no web address, so nobody can
+trigger it from outside. Code: `workers/db-health-check/`.
+
+It is **not** published by pushing `production`; that only rebuilds the app.
+Redeploy it by hand when something under `workers/db-health-check/` changes.
+
+### Deploying it
+
+1. The database function must be live first (section 2, step 4).
+2. First time, or if the anon key ever changes: create
+   `workers/db-health-check/.env.deploy` (gitignored) with one line,
+   `SUPABASE_ANON_KEY=` followed by the same value as `VITE_SUPABASE_ANON_KEY`
+   in section 4. **Never the `service_role` key.** Then:
+   ```bash
+   npx wrangler deploy --config workers/db-health-check/wrangler.jsonc --secrets-file workers/db-health-check/.env.deploy
+   ```
+3. Later deploys keep the stored key, so leave off `--secrets-file ...`. To
+   check without publishing, first run:
+   ```bash
+   npx wrangler deploy --config workers/db-health-check/wrangler.jsonc --dry-run
+   ```
+   (Always include `--config`; without it the command targets the app itself.)
+
+A new or changed schedule can take up to 15 minutes to reach all of Cloudflare.
+
+### Checking it works
+
+- **Cloudflare:** Workers & Pages → `family-ledger-db-health-check` →
+  **Settings → Trigger events** lists past runs; **Observability** shows the
+  log lines. Good runs say `outcome: success` with a `databaseTime`; failed
+  ones say `outcome: failure` with the reason, and the run is marked as failed.
+  Live view: `npx wrangler tail family-ledger-db-health-check`.
+- **Supabase:** dashboard → Logs → API Gateway, search `db_health_check`: expect
+  a `POST /rest/v1/rpc/db_health_check` with status 200 for each run.
+
+| Logged reason | Meaning |
+| --- | --- |
+| `HTTP 401` | The stored anon key is wrong or was rotated; redo step 2 |
+| `HTTP 404` | The database function is missing; apply the migration |
+| `HTTP 5xx`, a timeout or a network error | Supabase is down or paused; check its dashboard |
+
+### Trying it on this computer
+
+With the local Supabase stack running, copy
+`workers/db-health-check/.env.example` to `.env` beside it, fill in the local
+anon key, then:
+
+```bash
+npm run health:dev
+curl "http://localhost:8787/__scheduled?cron=17+*/6+*+*+*"   # in a second terminal
+```
+
+### Turning it off
+
+`npx wrangler delete --name family-ledger-db-health-check`. The app is
+unaffected.

@@ -1,0 +1,29 @@
+{
+  // Scheduled database health check for Family Ledger (ADR-011).
+  //
+  // Deliberately a SEPARATE Worker from the app: the root wrangler.jsonc is
+  // static assets only and is deployed by Cloudflare's Git integration. This
+  // one is deployed by hand, only when it changes (runbook section 11).
+  //
+  // SUPABASE_ANON_KEY is not here: it is set as a Worker secret, see
+  // docs/DEPLOYMENT_RUNBOOK.md section 11. Never give this Worker the
+  // service_role key; it does not need it.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "family-ledger-db-health-check",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-04",
+  // No public address of any kind: it can only be started by its schedule.
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    // Every six hours, UTC. Minute 17 avoids the top-of-the-hour rush.
+    "crons": ["17 */6 * * *"],
+  },
+  "vars": {
+    "SUPABASE_URL": "https://fsszkclgeekdyyspgrhg.supabase.co",
+  },
+  // Keeps each run's log lines in the Cloudflare dashboard.
+  "observability": {
+    "enabled": true,
+  },
+}

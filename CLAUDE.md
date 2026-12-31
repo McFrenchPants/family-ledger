@@ -37,6 +37,10 @@ framework.
   wrangler instead (see Testing below — `npm run preview` gives a false
   pass on routing).
 
+- A second, separate Worker, `family-ledger-db-health-check`
+  (`workers/db-health-check/`, ADR-011), pings the database every six hours.
+  Pushing `production` does **not** deploy it; see runbook section 11.
+
 Owner-facing deploy/credentials guide: `docs/DEPLOYMENT_RUNBOOK.md` (keep it
 current whenever deployment steps, secrets, or hosting settings change).
 First-run data seeding for a fresh hosted project: `npm run bootstrap`.
@@ -61,9 +65,9 @@ asking.** Specifically:
    smoke check against the local stack where practical.
 3. **Merge** the feature branch into `main` and **push** `main`.
 4. **Apply database changes to the hosted project** when the branch adds
-   migrations: `npx supabase migration list --linked` first, then
-   `npx supabase db push --linked --dry-run`, then `npx supabase db push
-   --linked`. Likewise `npx supabase functions deploy --project-ref
+   migrations: `npx supabase migration list --remote` first, then
+   `npx supabase db push --remote --dry-run`, then `npx supabase db push
+   --remote --yes` (CLI v3 spelling of the old `--linked`). Likewise `npx supabase functions deploy --project-ref
    fsszkclgeekdyyspgrhg` when `supabase/functions/` changed, and any
    needed `secrets set`. **Database first, front end second**, so the live
    screens never call something that does not exist yet.
@@ -162,7 +166,7 @@ owner's own test accounts — never reset or change those without asking.
 
 **The CLI on this machine is linked to the hosted (production) project**
 (`supabase/.temp/project-ref`, git-ignored). Under the release policy above,
-agents may run the `--linked` commands that policy lists (migration list,
+agents may run the `--remote` commands that policy lists (migration list,
 `db push` with a dry run first, functions deploy). Day-to-day development
 and tests still use `--local` and the Docker stack. Never run `db reset`,
 `db pull`, or `migration repair` against the linked project, and don't

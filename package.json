@@ -12,7 +12,8 @@
     "test": "vitest run",
     "bootstrap": "node --env-file=.env.bootstrap scripts/bootstrap-first-household.mjs",
     "test:db": "npx supabase test db --local",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "health:dev": "wrangler dev --config workers/db-health-check/wrangler.jsonc --test-scheduled"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

@@ -73,9 +73,9 @@ to write for it.
 ### Stage 1b — hosted database and functions (before Stage 2, when the branch changed them)
 
 ```bash
-npx supabase migration list --linked          # what is pending
-npx supabase db push --linked --dry-run       # review exactly what will run
-npx supabase db push --linked                 # apply
+npx supabase migration list --remote          # what is pending
+npx supabase db push --remote --dry-run       # review exactly what will run
+npx supabase db push --remote --yes                 # apply
 npx supabase functions deploy --project-ref fsszkclgeekdyyspgrhg   # only if supabase/functions changed
 ```
 
@@ -139,14 +139,14 @@ Pages: one-time setup" below.
 
   ```bash
   npx supabase link --project-ref fsszkclgeekdyyspgrhg   # prompts for DB password; one-time per machine
-  npx supabase migration list --linked                    # applied vs. pending migrations
+  npx supabase migration list --remote                    # applied vs. pending migrations
   npx supabase projects api-keys --project-ref fsszkclgeekdyyspgrhg  # anon/service_role, printed to your terminal only
   ```
 
   State-changing (use deliberately, say why first):
 
   ```bash
-  npx supabase db push --linked        # applies pending supabase/migrations/*.sql to the hosted project
+  npx supabase db push --remote --yes        # applies pending supabase/migrations/*.sql to the hosted project
   ```
 
   The DB password is never typed into a file, chat, or committed
